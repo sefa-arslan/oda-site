@@ -19,6 +19,48 @@
 	try { rmo = localStorage.getItem('oda-rm') === '1'; } catch {}
 	const still = () => RM.matches || rmo;
 
+	const closingLive = $('[data-closing-live]'), closingLine = $('[data-closing-line]');
+	let closingTimer = 0, closingStarted = false;
+	const closingStart = 'a room', closingKeep = '', closingEnd = 'ODA';
+	function closingFinish() {
+		if (!closingLive) return;
+		clearTimeout(closingTimer);
+		closingLive.textContent = closingEnd;
+		closingLine?.classList.remove('is-typing');
+	}
+	function animateClosing() {
+		if (!closingLive || closingStarted) return;
+		closingStarted = true;
+		if (still()) return closingFinish();
+		closingLine?.classList.add('is-typing');
+		let length = closingStart.length, phase = 'delete';
+		const tick = () => {
+			if (phase === 'delete' && length > closingKeep.length) {
+				closingLive.textContent = closingStart.slice(0, --length);
+				closingTimer = setTimeout(tick, 58);
+			} else if (phase === 'delete') {
+				phase = 'type';
+				length = closingKeep.length;
+				closingTimer = setTimeout(tick, 110);
+			} else if (length < closingEnd.length) {
+				closingLive.textContent = closingEnd.slice(0, ++length);
+				// Leave the caret on ODA for two complete 700 ms blink cycles.
+				closingTimer = length === closingEnd.length
+					? setTimeout(closingFinish, 1400)
+					: setTimeout(tick, 86);
+			}
+		};
+		closingTimer = setTimeout(tick, 1400);
+	}
+	if (closingLive) {
+		if (typeof IntersectionObserver === 'function') {
+			const closingObserver = new IntersectionObserver((entries) => {
+				if (entries.some((entry) => entry.isIntersecting)) { closingObserver.disconnect(); animateClosing(); }
+			}, { threshold: 0.35 });
+			closingObserver.observe(closingLive);
+		} else animateClosing();
+	}
+
 	const rooms = $$('[data-room]').map((el, i) => {
 		const s = el.dataset;
 		return { el, i, id: el.id, num: s.num || pad(i + 1), name: s.name || el.id, short: s.short || s.name, st: s.status in LABEL ? s.status : 'soon', line: s.line || '', href: s.href, hl: s.hrefLabel, back: $('.room-back', el), front: $('.room-front', el), copy: $('.room-copy', el), h: $('h2', el), odo: $$('[data-odo]', el), ar: $('[data-ar]', el), stats: [] };
@@ -89,6 +131,7 @@
 		dirs.forEach((items) => items.forEach((li, j) => (j === i ? li.setAttribute('aria-current', 'true') : li.removeAttribute('aria-current'))));
 	}
 
+	const LC = $('.lobby-copy'), HIT = $('.door-hit'); let pT = 0;
 	const corr = $('.corridor'), stage = $('.stage'), lobby = $('.lobby'), hero = $('.hero'), hdr = $('.hdr'), foot = $('.foot');
 	const lay = (w) => (w ? $$('.ly', w).map((el) => { const s = el.dataset; return { el, d: +s.d || 1, x: +s.x || 0, y: +s.y || 0, py: +s.py || 0 }; }) : []);
 	const lob = { el: lobby, back: lobby && $('.room-back', lobby), i: -1, stats: [] };
@@ -106,7 +149,7 @@
 		portal.style.cssText = `--pd:${host.tk.door};--lf:${next.tk.sw}`;
 		sign.style.cssText = `--pi:${host.tk.text};--pb:${host.tk.paper};--live:${host.tk.lv}`;
 		lintel.textContent = '';
-		chars = [...`${next.num} — ${next.name}`].map((c) => lintel.appendChild(mk('i', null, c)));
+		chars = [...next.name].map((c) => lintel.appendChild(mk('i', null, c)));
 		typed = -1;
 		plaque.textContent = lab(next); plaque.dataset.s = next.st;
 	}
@@ -123,8 +166,9 @@
 	const layTop = (e) => (e.offsetParent === undefined ? docTop(e) : e.offsetTop + (e.offsetParent ? e.offsetParent.clientTop + layTop(e.offsetParent) : 0)); // no intro/fade transforms
 	const doorOf = (ref, base) => { const b = ref.firstChild.getBoundingClientRect(), B = b.bottom - base.top, h = min(b.height, (B - G.hd - G.sg) / 1.046); return { x: b.left - base.left + b.width / 2, y: B - h / 2, w: h / 2.1, h, aw: ref.offsetWidth, ah: ref.offsetHeight }; };
 	function measure() {
-		cx = !still() && !!lobby;
+		cx = !still() && !!lobby && innerHeight >= 550;
 		RC.toggle('cx', cx);
+		if (!cx) { LC.style.opacity = ''; LC.classList.remove('is-off'); HIT.hidden = true; all.forEach((r) => { r.el.style.clipPath = ''; if (r.copy) r.copy.style.opacity = ''; r.layers.forEach((l) => { l.el.style.transform = l.el.style.opacity = ''; }); }); }
 		sp(R, '--vw', R.clientWidth + 'px');
 		G.vh = innerHeight; G.hd = hdr.offsetHeight;
 		if (foot) sp(R, '--fh', foot.offsetHeight + 'px');
@@ -141,7 +185,7 @@
 		rooms.forEach((r) => { const l = r.copy.lastElementChild, c = l.offsetTop + l.offsetHeight; m = max(m, c); sp(r.el, '--cb', c + 'px'); r.top = docTop(r.el); r.bottom = r.top + r.el.offsetHeight; if (!cx) vars(r, 0.52); });
 		sp(stage, '--cbm', m + 'px');
 		G.cb = { top: G.top };
-		G.bands = [{ top: -1e9, tk: G.heroTk }, ...(cx ? [G.cb] : rooms), ...$$('.index,.studio,.closing').map((s) => ({ top: docTop(s), tk: tokens(s), p: 1 }))];
+		G.bands = [{ top: -1e9, tk: G.heroTk }, ...(cx ? [G.cb] : rooms), ...$$((cx ? '' : '.lobby,') + '.gm,.ap,.studio,.closing').map((s) => ({ top: docTop(s), tk: tokens(s), p: 1 }))].sort((a, b) => a.top - b.top);
 		G.tx = $$('[data-fit],.ix').filter((e) => !e.closest(cx ? '.menu,.corridor' : '.menu')).map((e, t) => [(t = layTop(e)), t + e.offsetHeight]);
 		G.hr = hdr.getBoundingClientRect(); G.dk = $('.dock').getBoundingClientRect();
 		dressed = ''; last = null;
@@ -190,12 +234,15 @@
 		}
 		const lo = host === lob, g = lo ? G.dl : G.da, on = y + G.H > G.top && y < G.end + G.H;
 		if (!last || last.host !== host || last.guest !== guest || last.on !== on) roles(host, guest, on, g);
-		const a = lo ? sm(G.top - G.vh * 0.9, G.top - G.vh * 0.1, y) : cl(t / 0.22), o = guest ? sm(lo ? 0.05 : 0.22, lo ? 0.45 : 0.56, t) : 0;
+		const a = lo ? sm(G.top - G.vh * 0.9, G.top - G.vh * 0.1, y) : cl(t / 0.22), o = guest ? (lo ? (0.32 + 0.68 * sm(0.02, 0.45, t)) * sm(0.5, 1, a) : sm(0.22, 0.56, t)) : 0;
 		const p = guest ? cl((t - (lo ? 0.45 : 0.56)) / (lo ? 0.55 : 0.44)) : 0, e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2, ex = guest && !lo ? ease(a) : 0;
 		host.layers.forEach((L) => {
 			L.el.style.transform = tf((ex * L.x * g.aw) / 100, (ex * L.y * g.ah) / 100 + (0.3 - v) * L.py * G.H * 0.01, 1 + 0.05 * e);
 			if (L.d < 1) op(L.el, 1 - 0.6 * ex);
 		});
+		{ const c = lo ? 1 - sm(0, 0.22, p) : 0; op(LC, c); LC.classList.toggle('is-off', c < 0.6); }
+		HIT.hidden = !guest || p > 0.3 || a < 0.5;
+		if (guest) { HIT.style.cssText = `width:${g.w}px;height:${g.h}px;left:${g.x - g.w / 2}px;top:${g.y - g.h / 2}px`; HIT.to = guest.i; }
 		if (host.copy) {
 			const c = 1 - sm(0, 0.3, p);
 			op(host.copy, c);
@@ -209,7 +256,7 @@
 			const [l, tp] = map(-w / 2, -h / 2), [r, b] = map(w / 2, h / 2), q = w * 0.2 * S, j = w * 0.06 * S, th = -1.833 * o, D = w * 4.5;
 			const leaf = (P) => poly(P.map(([u, z]) => { const s = D / (D + u * sin(th)); return map((-w / 2 + u * cos(th)) * s, (z - h / 2) * s); }));
 			op(portal, sm(0, 0.4, a));
-			at(fl, T`M${X - 3 * w * S} ${b}H${X + 3 * w * S}`, n3(0.5 * a));
+			at(fl, T`M${X - (lo ? 9 : 3) * w * S} ${b}H${X + (lo ? 9 : 3) * w * S}`, n3(0.5 * a));
 			const f = w * S * (0.2 + 0.8 * o);
 			at(spl, poly([[l, b], [r, b], [r + f, b + h * S * 0.5], [l - f, b + h * S * 0.5]]), n3(o));
 			at(gl, rr(l, tp, r, b, q), n3(o * (1 - sm(0, 0.35, p))));
@@ -222,7 +269,7 @@
 			const n = round(chars.length * sm(0.15, 0.6, a));
 			if (n !== typed) { typed = n; chars.forEach((c, i) => c.classList.toggle('on', i < n)); }
 			sign.style.transform = T`translate3d(${X}px,${tp - j * 1.6 - 10}px,0) translate(-50%,-100%)`;
-			op(sign, sm(0.15, 0.5, a));
+			op(sign, sm(0.15, 0.5, a) * (1 - sm(0.02, 0.16, p)));
 			op(plaque, sm(0.4, 0.8, a));
 			guest.el.style.clipPath = o > 0 ? T`inset(${tp - j * 0.8}px ${G.W - r - j / 2}px ${G.H - b}px ${l - j / 2}px round ${q + j / 2}px ${q + j / 2}px 0 0)` : 'inset(50%)';
 			const gc = sm(0.9, 1, p);
@@ -243,7 +290,7 @@
 		const y = Y;
 		if (cx) {
 			// >= 1.1 s per door; 1:1 outside the pin
-			const dt = now ? min(0.05, (now - T0) / 1000) : 0.016, q = PV - L0, r = (q < 0 || q % 1 >= D1 ? 0.52 : 1.6) * dt;
+			const dt = now ? min(0.05, (now - T0) / 1000) : 0.016, q = PV - L0, r = (q < 0 || q % 1 >= D1 ? 1.5 : 3) * dt;
 			T0 = now || 0; PT = cl((y - G.top) / G.travel) * N;
 			if (pending >= 0 || y < G.top || y > G.end) PV = PT;
 			else { PV += cl((PT - PV) * (1 - exp(-dt * 12)), -r, r); if (abs(PT - PV) < 2e-4) PV = PT; }
@@ -291,7 +338,7 @@
 		scrollTo({ top: round(roomY(i)), behavior: smooth && !still() ? 'smooth' : 'auto' });
 		if (!smooth) { Y = scrollY; render(); }
 		if (focus) { const h = rooms[i].h; h.tabIndex = -1; h.focus({ preventScroll: true }); }
-		setTimeout(() => { pending = -1; }, 900);
+		clearTimeout(pT); pT = setTimeout(() => { pending = -1; }, 2500);
 	}
 	on(d, 'click', (e) => {
 		const a = e.target.closest('a[href^="#"]');
@@ -305,6 +352,20 @@
 		if (cx && r && r.i !== pending && !r.click) requestAnimationFrame(() => go(r.i, false));
 	});
 
+	let y0 = scrollY, dir = 1, held = false;
+	on(W, 'scroll', () => { if (scrollY !== y0) dir = scrollY > y0 ? 1 : -1; y0 = scrollY; }, { passive: true });
+	on(d, 'touchstart', () => { held = true; }, { passive: true }); on(d, 'touchend', (e) => { held = e.touches.length > 0; }, { passive: true });
+	function arrive() {
+		if (pending >= 0) { clearTimeout(pT); PV = PT; pending = -1; return; }
+		if (!cx || held || scrollY <= G.top + 2 || scrollY >= G.end) return;
+		const q = ((scrollY - G.top) / G.travel) * N - L0, k = floor(q), f = q - k;
+		if (q < 0) { if (q > 0.1 - L0) dir > 0 ? go(0, true) : scrollTo({ top: G.top, behavior: 'smooth' }); }
+		else if (k < N - 1 && f > 0.42) go(dir > 0 ? k + 1 : k, true);
+	}
+	if ('onscrollend' in W) on(d, 'scrollend', arrive);
+	else { let iT = 0; on(W, 'scroll', () => { clearTimeout(iT); iT = setTimeout(arrive, 200); }, { passive: true }); }
+	on(HIT, 'click', () => go(HIT.to, true));
+	on(LC, 'focusin', () => { if (cx && scrollY > G.top + 40) scrollTo({ top: G.top, behavior: 'auto' }); });
 	const burger = $('.burger'), menu = $('#menu'), outside = [$('main'), foot, $('.dock')].filter(Boolean);
 	function setMenu(open, restore = true) {
 		if (!burger || !menu) return;
@@ -319,7 +380,7 @@
 	on(d, 'keydown', (e) => { if (e.key === 'Escape' && RC.contains('menu-open')) setMenu(false); });
 
 	const rmBtn = $('[data-rm]');
-	const syncRm = () => { RC.toggle('rmo', rmo); if (rmBtn) rmBtn.setAttribute('aria-pressed', String(rmo)); live(); };
+	const syncRm = () => { RC.toggle('rmo', rmo); if (rmBtn) rmBtn.setAttribute('aria-pressed', String(rmo)); if (still()) closingFinish(); live(); };
 	if (rmBtn) on(rmBtn, 'click', () => {
 		rmo = !rmo;
 		try { localStorage.setItem('oda-rm', rmo ? '1' : '0'); } catch {}
@@ -329,13 +390,38 @@
 	let rz = 0;
 	function remeasure() { measure(); Y = scrollY; flags = ''; render(); }
 	on(W, 'resize', () => {
-		if (!rz) rz = requestAnimationFrame(() => { rz = 0; if (innerWidth > 767 && RC.contains('menu-open')) setMenu(false, false); remeasure(); });
+		if (!rz) rz = requestAnimationFrame(() => { rz = 0; if (getComputedStyle(burger).display === 'none' && RC.contains('menu-open')) setMenu(false, false); remeasure(); });
 	});
-	RM.onchange = () => { live(); remeasure(); };
+	RM.onchange = () => { if (still()) closingFinish(); live(); remeasure(); };
 	syncRm(); remeasure();
 	d.fonts.ready.then(remeasure);
 	$$('img').forEach((i) => i.decode().then(remeasure, () => 0));
 	on(W, 'load', remeasure);
 	const hashRoom = byHash(location.hash);
 	if (hashRoom && cx) requestAnimationFrame(() => go(hashRoom.i, false));
+})();
+
+
+(()=>{const d=document,R=d.documentElement,$=s=>d.querySelector(s),$$=s=>[...d.querySelectorAll(s)];
+const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||R.classList.contains('rmo');
+/* where you are, in the header */
+const nav=$$('.hdr-nav a'),secs=nav.map(a=>$(a.getAttribute('href')));
+const mark=()=>{const y=innerHeight*.4;let k=-1;secs.forEach((s,i)=>{const b=s.getBoundingClientRect();if(b.top<=y&&b.bottom>y)k=i});nav.forEach((a,i)=>i===k?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))};
+addEventListener('scroll',mark,{passive:true});mark();
+/* the leap: plays when the pond comes into view, one hop from the first pad to the second */
+const L=$('.leap'),pb=$('.lb'),pa=$('.la'),set=(x,y,f)=>{L.style.setProperty('--x',x.toFixed(4));L.style.setProperty('--y',y.toFixed(4));L.style.setProperty('--f',f)};
+let raf=0;const D=1500,rest=()=>{cancelAnimationFrame(raf);set(1,0,10)},ready=()=>{cancelAnimationFrame(raf);set(0,0,10)};
+function leap(){const t0=performance.now();cancelAnimationFrame(raf);const step=n=>{if(still()||d.hidden)return rest();const t=Math.min(1,(n-t0)/D);
+ if(t<.16)set(0,0,t<.05?10:0);else if(t<.76){const u=(t-.16)/.6;pa.classList.toggle('dip',u<.12);set(u,4*u*(1-u),1+Math.min(7,Math.floor(u*8)))}else{pb.classList.toggle('dip',t<.88);set(1,0,t<.9?9:10)}
+ if(t<1)raf=requestAnimationFrame(step);else rest()};raf=requestAnimationFrame(step)}
+let out=true;new IntersectionObserver(es=>es.forEach(e=>{if(still())return rest();if(!e.isIntersecting){out=true;ready()}else if(out&&e.intersectionRatio>=.6){out=false;leap()}}),{threshold:[0,.6]}).observe($('.sky'));
+if(still())rest();
+/* Discover: the small door in the button opens up and you come out in that room */
+$$('[data-thru]').forEach(a=>a.addEventListener('click',e=>{if(still()||!L.animate||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();
+ if ($('.thru')) return;
+ const id=a.getAttribute('href'),m=a.querySelector('.md'),b=m.getBoundingClientRect(),W=R.clientWidth,H=innerHeight,v=d.createElement('div');v.className='thru';v.style.background=getComputedStyle(m).getPropertyValue('--c');d.body.append(v);
+ const r=b.width*.4,z=Math.max(W,H)*.16,from=`inset(${b.top}px ${W-b.right}px ${H-b.bottom}px ${b.left}px round ${r}px ${r}px 0px 0px)`;
+ v.animate({clipPath:[from,`inset(${-z}px ${-z}px 0px ${-z}px round ${z*2.5}px ${z*2.5}px 0px 0px)`]},{duration:480,easing:'cubic-bezier(.6,0,.25,1)',fill:'forwards'}).finished.then(()=>{
+  R.style.scrollBehavior='auto';const s=$(id);s.scrollIntoView();history.pushState(null,'',id);const h=s.querySelector('h2');h.tabIndex=-1;h.focus({preventScroll:true});R.style.scrollBehavior='';
+  v.animate({opacity:[1,0]},{duration:320,delay:60,easing:'ease-out',fill:'both'}).finished.then(()=>v.remove())})}));
 })();

@@ -18,7 +18,6 @@
     <link rel="apple-touch-icon" href="/assets/oda-mark-180.png" />
     <link rel="preload" href="/assets/fonts/Figtree-Latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
-    <!-- Page-scoped prose rules only; the shared tokens, header, footer, consent and buttons come from /styles.css. -->
     <style>
       html body.legal-page .hdr{position:sticky;top:0;background:var(--paper)}
       .legal{max-width:46rem;margin:0 auto;padding:clamp(32px,6vw,72px) var(--g) clamp(48px,8vw,96px);font-size:max(16px,1.125rem);line-height:1.6}
@@ -45,7 +44,6 @@
     </header>
 
     <main id="main">
-      <!-- Source: docs/legal/privacy-policy-2026-12-04.md. Keep this body word-for-word identical to that file. -->
       <article class="legal" aria-labelledby="privacy-h">
         <p class="tag">ODA</p>
         <h1 id="privacy-h">Privacy Policy</h1>
@@ -148,7 +146,6 @@
       <p>By using this site, you agree to Google Analytics cookies that show us how people find ODA. No ads, no cross-site tracking. Don’t want them? Decline.</p>
       <div class="consent-b"><button type="button" data-consent-set="granted">OK</button><button type="button" data-consent-set="denied">Decline</button></div>
     </section>
-    <!-- Same consent logic as index.html; the only difference is that every [data-consent-open] control (in-text and footer) reopens the notice. -->
     <script>(function(){var b=document.querySelector('[data-consent]');if(!b)return;function g(){try{return localStorage.getItem('oda-consent')}catch(e){return null}}function set(v){try{localStorage.setItem('oda-consent',v)}catch(e){}var off=v==='denied';window['ga-disable-G-FPZPVMTZCR']=off;if(window.gtag)gtag('consent','update',{analytics_storage:v});if(off)document.cookie.split(';').forEach(function(c){var n=c.split('=')[0].trim();if(/^_ga/.test(n))['','.oda.so','oda.so'].forEach(function(d){document.cookie=n+'=;Max-Age=0;path=/'+(d?';domain='+d:'')})});b.hidden=true}if(!g())b.hidden=false;b.addEventListener('click',function(e){var t=e.target.closest('[data-consent-set]');if(t)set(t.getAttribute('data-consent-set'))});document.querySelectorAll('[data-consent-open]').forEach(function(o){o.addEventListener('click',function(){b.hidden=false;var f=b.querySelector('button');if(f)f.focus()})})})();</script>
   </body>
 </html>

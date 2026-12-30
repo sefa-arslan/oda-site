@@ -1,0 +1,14 @@
+{
+  "name": "ODA",
+  "short_name": "ODA",
+  "start_url": "/",
+  "display": "browser",
+  "theme_color": "#f2f1ed",
+  "icons": [
+    {
+      "src": "/assets/oda-mark-180.png",
+      "type": "image/png",
+      "sizes": "180x180"
+    }
+  ]
+}

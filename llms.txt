@@ -1,0 +1,9 @@
+# ODA
+
+> ODA is an independent studio in Istanbul, Türkiye. Its work includes games, mobile apps, web publications and creative projects.
+
+- [Studio facts](https://oda.so/ai-info/): Products, pricing sources and contact details.
+- [Games](https://oda.so/#games): Froppy Frog and Minesweeper.
+- [Apps and web](https://oda.so/#apps): Cyli, BeeBird, Horomag and TravellersHandbook.
+- [Creative work](https://oda.so/#rooms): Studio disciplines and availability.
+- [Privacy](https://oda.so/privacy/): Cookies, analytics and contact information.
